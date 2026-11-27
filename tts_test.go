@@ -6,11 +6,51 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
 	cartesia "github.com/Mliviu79/cartesia-go"
 )
+
+// TestGenerationConfigEmotionIsOneString checks the generation config's wire
+// shape: emotion is a single string, and an unset emotion is omitted.
+func TestGenerationConfigEmotionIsOneString(t *testing.T) {
+	t.Parallel()
+	speed := 1.2
+	cases := []struct {
+		name string
+		gc   cartesia.GenerationConfig
+		want map[string]any
+	}{
+		{
+			name: "emotion_set",
+			gc:   cartesia.GenerationConfig{Emotion: "calm", Speed: &speed},
+			want: map[string]any{"emotion": "calm", "speed": 1.2},
+		},
+		{
+			name: "emotion_unset",
+			gc:   cartesia.GenerationConfig{Speed: &speed},
+			want: map[string]any{"speed": 1.2},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			raw, err := json.Marshal(tc.gc)
+			if err != nil {
+				t.Fatalf("json.Marshal(%+v) error = %v", tc.gc, err)
+			}
+			var got map[string]any
+			if err := json.Unmarshal(raw, &got); err != nil {
+				t.Fatalf("json.Unmarshal(%s) error = %v", raw, err)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("json.Marshal(%+v) = %v, want %v", tc.gc, got, tc.want)
+			}
+		})
+	}
+}
 
 func TestTTSGenerate(t *testing.T) {
 	audioBytes := []byte("fake-wav-audio-bytes")

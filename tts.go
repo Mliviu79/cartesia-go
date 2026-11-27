@@ -27,7 +27,8 @@ type VoiceSpecifier struct {
 
 // GenerationConfig controls TTS generation parameters.
 type GenerationConfig struct {
-	Emotion []string `json:"emotion,omitempty"`
+	// Emotion is one of Cartesia's emotion names, sent as a single string.
+	Emotion string   `json:"emotion,omitempty"`
 	Speed   *float64 `json:"speed,omitempty"`
 	Volume  *float64 `json:"volume,omitempty"`
 }
