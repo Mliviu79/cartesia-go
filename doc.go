@@ -2,13 +2,16 @@
 //
 // Usage:
 //
-//	client := cartesia.NewClient("your-api-key")
+//	client, err := cartesia.NewClient("your-api-key", "2026-08-14")
+//	if err != nil {
+//	    return err
+//	}
 //
 //	// Text-to-Speech
 //	audio, err := client.TTS.Generate(ctx, cartesia.TTSRequest{
 //	    ModelID:    "sonic-2",
 //	    Transcript: "Hello, world!",
-//	    Voice:      cartesia.VoiceSpecifier{Mode: "id", ID: "voice-id"},
+//	    Voice:      cartesia.VoiceSpecifier{ID: "voice-id"},
 //	    OutputFormat: cartesia.OutputFormat{Container: "wav", Encoding: "pcm_s16le", SampleRate: 44100},
 //	})
 //
@@ -23,9 +26,6 @@ package cartesia
 const (
 	// SDKVersion is the version of this SDK.
 	SDKVersion = "1.0.0"
-
-	// APIVersion is the default Cartesia API version header.
-	APIVersion = "2025-11-04"
 
 	// DefaultBaseURL is the default Cartesia API base URL.
 	DefaultBaseURL = "https://api.cartesia.ai"

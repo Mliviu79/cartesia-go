@@ -27,7 +27,7 @@ func TestRetry_429ThenSuccess(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	c := cartesia.NewClient("key", cartesia.WithBaseURL(ts.URL), cartesia.WithMaxRetries(2))
+	c := mustNewClient(t, "key", cartesia.WithBaseURL(ts.URL), cartesia.WithMaxRetries(2))
 	resp, err := c.GetStatus(context.Background())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -55,7 +55,7 @@ func TestRetry_500TwiceThenSuccess(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	c := cartesia.NewClient("key", cartesia.WithBaseURL(ts.URL), cartesia.WithMaxRetries(2))
+	c := mustNewClient(t, "key", cartesia.WithBaseURL(ts.URL), cartesia.WithMaxRetries(2))
 	resp, err := c.GetStatus(context.Background())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -74,7 +74,7 @@ func TestRetry_ConnectionError(t *testing.T) {
 	addr := ts.URL
 	ts.Close()
 
-	c := cartesia.NewClient("key", cartesia.WithBaseURL(addr), cartesia.WithMaxRetries(1))
+	c := mustNewClient(t, "key", cartesia.WithBaseURL(addr), cartesia.WithMaxRetries(1))
 	_, err := c.GetStatus(context.Background())
 	if err == nil {
 		t.Fatal("expected error for connection failure")
@@ -105,7 +105,7 @@ func TestNoRetry_ClientErrors(t *testing.T) {
 			}))
 			defer ts.Close()
 
-			c := cartesia.NewClient("key", cartesia.WithBaseURL(ts.URL), cartesia.WithMaxRetries(2))
+			c := mustNewClient(t, "key", cartesia.WithBaseURL(ts.URL), cartesia.WithMaxRetries(2))
 			_, err := c.GetStatus(context.Background())
 			if err == nil {
 				t.Fatal("expected error")
@@ -128,7 +128,7 @@ func TestAuthHeader_BearerToken(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	c := cartesia.NewClient("api-key",
+	c := mustNewClient(t, "api-key",
 		cartesia.WithBaseURL(ts.URL),
 		cartesia.WithToken("my-access-token"),
 		cartesia.WithMaxRetries(0),
@@ -147,7 +147,7 @@ func TestAuthHeader_BearerAPIKey(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	c := cartesia.NewClient("my-api-key",
+	c := mustNewClient(t, "my-api-key",
 		cartesia.WithBaseURL(ts.URL),
 		cartesia.WithMaxRetries(0),
 	)
@@ -157,15 +157,15 @@ func TestAuthHeader_BearerAPIKey(t *testing.T) {
 func TestCartesiaVersionHeader(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got := r.Header.Get("Cartesia-Version")
-		if got != cartesia.APIVersion {
-			t.Errorf("expected %q, got %q", cartesia.APIVersion, got)
+		if got != string(testVersion) {
+			t.Errorf("expected %q, got %q", testVersion, got)
 		}
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(cartesia.GetStatusResponse{OK: true})
 	}))
 	defer ts.Close()
 
-	c := cartesia.NewClient("key", cartesia.WithBaseURL(ts.URL), cartesia.WithMaxRetries(0))
+	c := mustNewClient(t, "key", cartesia.WithBaseURL(ts.URL), cartesia.WithMaxRetries(0))
 	_, _ = c.GetStatus(context.Background())
 }
 
@@ -183,7 +183,7 @@ func TestJSONBodyMarshaling(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	c := cartesia.NewClient("key", cartesia.WithBaseURL(ts.URL), cartesia.WithMaxRetries(0))
+	c := mustNewClient(t, "key", cartesia.WithBaseURL(ts.URL), cartesia.WithMaxRetries(0))
 	_, err := c.GetStatus(context.Background())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -198,7 +198,7 @@ func TestContextCancellation(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	c := cartesia.NewClient("key", cartesia.WithBaseURL(ts.URL), cartesia.WithMaxRetries(0))
+	c := mustNewClient(t, "key", cartesia.WithBaseURL(ts.URL), cartesia.WithMaxRetries(0))
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel() // Cancel immediately.

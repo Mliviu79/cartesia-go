@@ -254,3 +254,77 @@ func TestTTSWebSocketCloseReturnsAtOnceWhenItsCtxHasEnded(t *testing.T) {
 		t.Fatal("the peer's connection did not end after Close")
 	}
 }
+
+// TestTTSWebSocketSendsTheGivenVersion verifies the WebSocket upgrade carries the
+// version given to NewClient as its cartesia_version query parameter.
+func TestTTSWebSocketSendsTheGivenVersion(t *testing.T) {
+	got := make(chan string, 1)
+	upgrader := websocket.Upgrader{}
+	client := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got <- r.URL.Query().Get("cartesia_version")
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		_ = conn.Close()
+	}))
+	ws, err := client.TTS.WebSocket(t.Context())
+	if err != nil {
+		t.Fatalf("WebSocket() = %v, want nil", err)
+	}
+	t.Cleanup(func() { _ = ws.Close(context.Background()) })
+	if v := <-got; v != string(testVersion) {
+		t.Errorf("cartesia_version = %q, want %q", v, testVersion)
+	}
+}
+
+// TestTTSWebSocketRefusedUpgradeIsAnAPIError verifies a refused upgrade returns
+// an *APIError carrying the status and Cartesia's error object, so a caller
+// classifies it by status rather than by the dialer's text.
+func TestTTSWebSocketRefusedUpgradeIsAnAPIError(t *testing.T) {
+	client := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"error_code":null,"title":"Unauthorized","message":"Invalid API key","request_id":"req-9"}`))
+	}))
+	ws, err := client.TTS.WebSocket(t.Context())
+	if ws != nil {
+		_ = ws.Close(context.Background())
+	}
+	var apiErr *cartesia.APIError
+	if !errors.As(err, &apiErr) || !errors.Is(err, websocket.ErrBadHandshake) {
+		t.Fatalf("WebSocket() = %v, want an error wrapping ErrBadHandshake and an *APIError", err)
+	}
+	if !cartesia.IsUnauthorized(err) || apiErr.Title != "Unauthorized" || apiErr.Message != "Invalid API key" || apiErr.RequestID != "req-9" {
+		t.Errorf("APIError = %+v, want 401 with the parsed error object", apiErr)
+	}
+}
+
+// TestTTSWebSocketReceivesTheErrorObject verifies an error event is read in the
+// shape Cartesia sends from 2026-03-01 on: status, error_code, title, message
+// and request_id.
+func TestTTSWebSocketReceivesTheErrorObject(t *testing.T) {
+	upgrader := websocket.Upgrader{}
+	client := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		_ = conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"error","done":true,"status_code":429,"error_code":"concurrency_limited","title":"Too many concurrent requests","message":"limit","request_id":"req-2","doc_url":"https://docs.cartesia.ai/e","context_id":"c-1"}`))
+		_, _, _ = conn.ReadMessage()
+	}))
+	ws, err := client.TTS.WebSocket(t.Context())
+	if err != nil {
+		t.Fatalf("WebSocket() = %v, want nil", err)
+	}
+	t.Cleanup(func() { _ = ws.Close(context.Background()) })
+	resp, err := ws.Receive(t.Context())
+	if err != nil {
+		t.Fatalf("Receive() = %v, want nil", err)
+	}
+	if resp.Type != "error" || !resp.Done || resp.StatusCode != 429 || resp.ErrorCode == nil || *resp.ErrorCode != "concurrency_limited" ||
+		resp.Title != "Too many concurrent requests" || resp.Message != "limit" || resp.RequestID != "req-2" || resp.DocURL != "https://docs.cartesia.ai/e" {
+		t.Errorf("Receive() = %+v, want the error object's fields", resp)
+	}
+}

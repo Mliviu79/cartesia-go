@@ -2,6 +2,8 @@ package cartesia
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"time"
@@ -36,9 +38,25 @@ type Client struct {
 	Voices             *VoicesService
 }
 
-// NewClient creates a new Cartesia API client.
-func NewClient(apiKey string, opts ...ClientOption) *Client {
-	u, _ := url.Parse(DefaultBaseURL)
+// Version is a Cartesia API version, the date the Cartesia-Version header and
+// the WebSocket's cartesia_version parameter carry (for example "2026-08-14").
+// The SDK's message types follow the wire format of 2026-03-01 and later.
+type Version string
+
+// ErrVersionRequired is returned by [NewClient] when it is given no version.
+var ErrVersionRequired = errors.New("cartesia: Cartesia-Version is required")
+
+// NewClient creates a new Cartesia API client that sends version on every
+// request and WebSocket. The version has no default: an empty one returns
+// [ErrVersionRequired].
+func NewClient(apiKey string, version Version, opts ...ClientOption) (*Client, error) {
+	if version == "" {
+		return nil, ErrVersionRequired
+	}
+	u, err := url.Parse(DefaultBaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("cartesia: parse default base URL: %w", err)
+	}
 
 	c := &Client{
 		baseURL: u,
@@ -46,7 +64,7 @@ func NewClient(apiKey string, opts ...ClientOption) *Client {
 			Timeout: 60 * time.Second,
 		},
 		apiKey:          apiKey,
-		version:         APIVersion,
+		version:         string(version),
 		maxRetries:      2,
 		logger:          zap.NewNop(),
 		tracer:          noop.NewTracerProvider().Tracer(""),
@@ -78,7 +96,7 @@ func NewClient(apiKey string, opts ...ClientOption) *Client {
 	c.VoiceChanger = &VoiceChangerService{client: c}
 	c.Voices = &VoicesService{client: c}
 
-	return c
+	return c, nil
 }
 
 // GetStatusResponse is the response from the GET / endpoint.

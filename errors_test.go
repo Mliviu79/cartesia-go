@@ -14,7 +14,20 @@ func TestAPIError_ErrorFormat(t *testing.T) {
 		StatusCode: 404,
 		Message:    "voice not found",
 	}
-	expected := "cartesia: 404 voice not found"
+	expected := "cartesia: 404: voice not found"
+	if got := err.Error(); got != expected {
+		t.Errorf("expected %q, got %q", expected, got)
+	}
+}
+
+func TestAPIError_ErrorFormat_ErrorObject(t *testing.T) {
+	err := &cartesia.APIError{
+		StatusCode: 429,
+		ErrorCode:  "concurrency_limited",
+		Title:      "Too many concurrent requests",
+		Message:    "You have exceeded your plan's concurrency limit.",
+	}
+	expected := "cartesia: 429 concurrency_limited: Too many concurrent requests: You have exceeded your plan's concurrency limit."
 	if got := err.Error(); got != expected {
 		t.Errorf("expected %q, got %q", expected, got)
 	}
@@ -25,7 +38,7 @@ func TestAPIError_ErrorFormat_Empty(t *testing.T) {
 		StatusCode: 500,
 		Message:    "",
 	}
-	expected := "cartesia: 500 "
+	expected := "cartesia: 500"
 	if got := err.Error(); got != expected {
 		t.Errorf("expected %q, got %q", expected, got)
 	}

@@ -3,6 +3,7 @@ package cartesia
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -55,7 +56,9 @@ type WSCancelRequest struct {
 	ContextID string `json:"context_id"`
 }
 
-// WSResponse is a message received from the TTS WebSocket.
+// WSResponse is a message received from the TTS WebSocket. An error event
+// (Type "error") carries StatusCode and Cartesia's error object: ErrorCode
+// (nil when Cartesia sent null), Title, Message, RequestID and DocURL.
 type WSResponse struct {
 	Type       string  `json:"type"`
 	StatusCode int     `json:"status_code"`
@@ -65,7 +68,11 @@ type WSResponse struct {
 	Data       string  `json:"data,omitempty"`
 	StepTime   float64 `json:"step_time,omitempty"`
 	FlushDone  bool    `json:"flush_done,omitempty"`
-	Error      string  `json:"error,omitempty"`
+	ErrorCode  *string `json:"error_code,omitempty"`
+	Title      string  `json:"title,omitempty"`
+	Message    string  `json:"message,omitempty"`
+	RequestID  string  `json:"request_id,omitempty"`
+	DocURL     string  `json:"doc_url,omitempty"`
 
 	WordTimestamps    *WSTimestamps `json:"word_timestamps,omitempty"`
 	PhonemeTimestamps *WSTimestamps `json:"phoneme_timestamps,omitempty"`
@@ -86,6 +93,10 @@ type WSTimestamps struct {
 // open (only a deadline reaches the upgrade read after that), so the end of
 // ctx closes the connection under the upgrade, and the dial returns an error
 // wrapping context.Cause(ctx). The close is joined before the dial returns.
+//
+// A refused upgrade returns an error wrapping [websocket.ErrBadHandshake] and
+// an [*APIError] that carries the response's status and the error object in its
+// body (the part of it the dialer keeps).
 func newTTSWebSocket(ctx context.Context, c *Client) (*TTSWebSocket, error) {
 	wsURL := *c.baseURL
 	if wsURL.Scheme == "https" {
@@ -125,7 +136,7 @@ func newTTSWebSocket(ctx context.Context, c *Client) (*TTSWebSocket, error) {
 		})
 		return netConn, nil
 	}
-	conn, _, err := dialer.DialContext(ctx, wsURL.String(), header)
+	conn, resp, err := dialer.DialContext(ctx, wsURL.String(), header)
 	if cut != nil && !cut() {
 		// ctx ended during the dial and its callback closed the connection.
 		<-cutDone
@@ -133,6 +144,9 @@ func newTTSWebSocket(ctx context.Context, c *Client) (*TTSWebSocket, error) {
 			_ = conn.Close() // already closed underneath; this releases the rest
 		}
 		return nil, fmt.Errorf("cartesia: websocket dial: %w", context.Cause(ctx))
+	}
+	if errors.Is(err, websocket.ErrBadHandshake) && resp != nil {
+		return nil, fmt.Errorf("cartesia: websocket dial: %w: %w", err, newAPIError(resp))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("cartesia: websocket dial: %w", err)
@@ -239,7 +253,13 @@ func (ws *TTSWebSocket) Receive(ctx context.Context) (*WSResponse, error) {
 	}
 
 	if resp.Type == "error" {
-		ws.client.logger.Warn("ws error", zap.String("error", resp.Error), zap.Int("status", resp.StatusCode))
+		ws.client.logger.Warn("ws error",
+			zap.Int("status", resp.StatusCode),
+			zap.Stringp("error_code", resp.ErrorCode),
+			zap.String("title", resp.Title),
+			zap.String("message", resp.Message),
+			zap.String("request_id", resp.RequestID),
+		)
 	}
 
 	return &resp, nil

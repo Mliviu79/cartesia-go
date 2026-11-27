@@ -19,10 +19,10 @@ type OutputFormat struct {
 	BitRate    int    `json:"bit_rate,omitempty"`
 }
 
-// VoiceSpecifier identifies a voice.
+// VoiceSpecifier identifies a voice by its ID, the object form of the request's
+// voice field.
 type VoiceSpecifier struct {
-	Mode string `json:"mode"`
-	ID   string `json:"id"`
+	ID string `json:"id"`
 }
 
 // GenerationConfig controls TTS generation parameters.

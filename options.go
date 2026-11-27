@@ -31,13 +31,6 @@ func WithBaseURL(rawURL string) ClientOption {
 	}
 }
 
-// WithVersion sets the Cartesia-Version header value.
-func WithVersion(v string) ClientOption {
-	return func(c *Client) {
-		c.version = v
-	}
-}
-
 // WithMaxRetries sets the maximum number of retry attempts for failed requests.
 // Set to 0 to disable retries. Default is 2.
 func WithMaxRetries(n int) ClientOption {

@@ -26,7 +26,10 @@ import (
 )
 
 func main() {
-    client := cartesia.NewClient(os.Getenv("CARTESIA_API_KEY"))
+    client, err := cartesia.NewClient(os.Getenv("CARTESIA_API_KEY"), "2026-08-14")
+    if err != nil {
+        panic(err)
+    }
     ctx := context.Background()
 
     // Check API status
@@ -47,7 +50,7 @@ func main() {
 audio, err := client.TTS.Generate(ctx, cartesia.TTSRequest{
     ModelID:    "sonic-2",
     Transcript: "Hello from Cartesia!",
-    Voice:      cartesia.VoiceSpecifier{Mode: "id", ID: "your-voice-id"},
+    Voice:      cartesia.VoiceSpecifier{ID: "your-voice-id"},
     OutputFormat: cartesia.OutputFormat{
         Container:  "wav",
         Encoding:   "pcm_s16le",
@@ -76,7 +79,7 @@ defer ws.Close()
 err = ws.Send(ctx, cartesia.WSGenerationRequest{
     ModelID:    "sonic-2",
     Transcript: "Streaming hello!",
-    Voice:      cartesia.VoiceSpecifier{Mode: "id", ID: "your-voice-id"},
+    Voice:      cartesia.VoiceSpecifier{ID: "your-voice-id"},
     OutputFormat: cartesia.OutputFormat{
         Container:  "raw",
         Encoding:   "pcm_f32le",
@@ -233,14 +236,14 @@ if err := iter.Err(); err != nil {
 ## Client Configuration
 
 ```go
-client := cartesia.NewClient("api-key",
+// The API version (the Cartesia-Version header) is required and has no default.
+client, err := cartesia.NewClient("api-key", "2026-08-14",
     cartesia.WithBaseURL("https://custom.endpoint.com"),
     cartesia.WithMaxRetries(3),
     cartesia.WithHTTPClient(&http.Client{Timeout: 30 * time.Second}),
     cartesia.WithToken("short-lived-token"),   // takes precedence over API key
     cartesia.WithLogger(zapLogger),             // structured logging
     cartesia.WithTracer(otelTracer),            // OpenTelemetry tracing
-    cartesia.WithVersion("2025-11-04"),         // API version header
 )
 ```
 
@@ -256,7 +259,7 @@ token, err := client.AccessToken.Create(ctx, cartesia.AccessTokenCreateParams{
 })
 
 // Use the token for subsequent requests
-tokenClient := cartesia.NewClient("", cartesia.WithToken(token.Token))
+tokenClient, err := cartesia.NewClient("", "2026-08-14", cartesia.WithToken(token.Token))
 ```
 
 ## Error Handling
@@ -276,7 +279,8 @@ if err != nil {
 
     var apiErr *cartesia.APIError
     if errors.As(err, &apiErr) {
-        fmt.Printf("Status: %d, Body: %s\n", apiErr.StatusCode, apiErr.Message)
+        fmt.Printf("Status: %d, Code: %s, Title: %s, Message: %s, Request: %s\n",
+            apiErr.StatusCode, apiErr.ErrorCode, apiErr.Title, apiErr.Message, apiErr.RequestID)
     }
 }
 ```

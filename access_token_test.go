@@ -10,11 +10,25 @@ import (
 	cartesia "github.com/Mliviu79/cartesia-go"
 )
 
+// testVersion is the Cartesia API version the tests' clients send.
+const testVersion cartesia.Version = "2026-08-14"
+
+// mustNewClient builds a client that sends testVersion, failing the test when
+// NewClient refuses.
+func mustNewClient(t *testing.T, apiKey string, opts ...cartesia.ClientOption) *cartesia.Client {
+	t.Helper()
+	c, err := cartesia.NewClient(apiKey, testVersion, opts...)
+	if err != nil {
+		t.Fatalf("NewClient() = %v, want nil", err)
+	}
+	return c
+}
+
 func newTestClient(t *testing.T, handler http.Handler) *cartesia.Client {
 	t.Helper()
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	return cartesia.NewClient("test-key", cartesia.WithBaseURL(srv.URL), cartesia.WithMaxRetries(0))
+	return mustNewClient(t, "test-key", cartesia.WithBaseURL(srv.URL), cartesia.WithMaxRetries(0))
 }
 
 func TestAccessTokenCreate_NoParams(t *testing.T) {

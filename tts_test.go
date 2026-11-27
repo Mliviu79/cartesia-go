@@ -79,7 +79,7 @@ func TestTTSGenerate(t *testing.T) {
 		if body.Transcript != "Hello, world!" {
 			t.Errorf("expected transcript 'Hello, world!', got %s", body.Transcript)
 		}
-		if body.Voice.Mode != "id" || body.Voice.ID != "voice-1" {
+		if body.Voice.ID != "voice-1" {
 			t.Errorf("unexpected voice: %+v", body.Voice)
 		}
 		if body.OutputFormat.Container != "wav" {
@@ -93,7 +93,7 @@ func TestTTSGenerate(t *testing.T) {
 	got, err := client.TTS.Generate(context.Background(), cartesia.TTSRequest{
 		ModelID:    "sonic-2",
 		Transcript: "Hello, world!",
-		Voice:      cartesia.VoiceSpecifier{Mode: "id", ID: "voice-1"},
+		Voice:      cartesia.VoiceSpecifier{ID: "voice-1"},
 		OutputFormat: cartesia.OutputFormat{
 			Container:  "wav",
 			Encoding:   "pcm_s16le",
@@ -145,7 +145,7 @@ func TestTTSGenerateSSE(t *testing.T) {
 	reader, err := client.TTS.GenerateSSE(context.Background(), cartesia.TTSRequest{
 		ModelID:    "sonic-2",
 		Transcript: "Hello!",
-		Voice:      cartesia.VoiceSpecifier{Mode: "id", ID: "voice-1"},
+		Voice:      cartesia.VoiceSpecifier{ID: "voice-1"},
 		OutputFormat: cartesia.OutputFormat{
 			Container:  "raw",
 			Encoding:   "pcm_s16le",
